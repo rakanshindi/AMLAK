@@ -134,7 +134,7 @@ const commit=async()=>{const ops=[...X];X=[];if(!ready){if(ops.length)await DB.t
  for(const k in Base)if(!(k in now))ops.push({op:'del',path:k});
  if(!ops.length)return;const a=blobsOf(Base),b=blobsOf(now),made=[];
  try{for(const f in b)if(!(f in a)&&Blobs[f])for(let i=0;i<b[f].k;i++){await DB.tx([{op:'set',path:`blobs/${f}_${i}`,data:{c:b[f].c,pid:b[f].pid,by:DBU.uid,d:Blobs[f].slice(i*7e5,(i+1)*7e5)}}]);made.push(`blobs/${f}_${i}`)}
-  if(ops.length>450)throw Error('U:العملية كبيرة، سوّها على أجزاء.');await DB.tx(ops);if(ops.some(o=>/^(reqs|rmsgs)\//.test(o.path)))ping()}catch(e){for(const p of made)DB.tx([{op:'del',path:p}]).catch(()=>{});throw e}
+  if(ops.length>450)throw Error('U:العملية كبيرة، سوّها على أجزاء.');await DB.tx(ops);if(ops.some(o=>/^(reqs|rmsgs|props|people)\//.test(o.path)))ping()}catch(e){for(const p of made)DB.tx([{op:'del',path:p}]).catch(()=>{});throw e}
  for(const f in a)if(!(f in b))for(let i=0;i<a[f].k;i++)DB.tx([{op:'del',path:`blobs/${f}_${i}`}]).catch(()=>{});
  // نحدّث النسخة المحلية لين توصل من القاعدة
  for(const o of ops){const[c,id]=o.path.split('/'),R=Raw[c]??={},ks=Object.keys(R).filter(k=>id in R[k]);if(o.op=='del')ks.forEach(k=>delete R[k][id]);else if(o.op=='upd')ks.forEach(k=>Object.assign(R[k][id],structuredClone(o.data)));else if(Object.keys(R).length&&(c!='users'||adm()))R[Object.keys(R)[0]][id]=structuredClone(o.data)}
