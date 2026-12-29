@@ -15,35 +15,38 @@ service cloud.firestore {
     function N() { return request.resource.data; }
     function doc(c, id) { return get(/databases/$(db)/documents/$(c)/$(id)).data; }
 
+    // أملاك شركة غسان القابضة (g_) تنكتب من الربط مع أساسي فقط
+    function hand(id) { return !id.matches('g_.*'); }
+
     match /props/{id} {
       allow read: if adm() || own(resource.data) || (r('emp') && inP(id));
-      allow create, update: if adm();
-      allow delete: if main();
+      allow create, update: if hand(id) && (adm());
+      allow delete: if hand(id) && (main());
     }
     match /propfin/{id} {
       allow read: if adm() || own(resource.data) || (emp('pay') && inP(id));
-      allow create, update: if adm();
-      allow delete: if main();
+      allow create, update: if hand(id) && (adm());
+      allow delete: if hand(id) && (main());
     }
     match /units/{id} {
       allow read: if adm() || own(resource.data) || scope(resource.data);
-      allow create: if adm() || (emp('con') && inP(N().p));
-      allow update: if adm() || (emp('con') && inP(resource.data.p) && keys(['no']));
-      allow delete: if main();
+      allow create: if hand(id) && (adm() || (emp('con') && inP(N().p)));
+      allow update: if hand(id) && (adm() || (emp('con') && inP(resource.data.p) && keys(['no'])));
+      allow delete: if hand(id) && (main());
     }
     match /cons/{id} {
       allow read: if adm() || own(resource.data) || ten(resource.data) || scope(resource.data);
-      allow create: if adm() || (emp('con') && inP(N().p));
-      allow update: if adm()
+      allow create: if hand(id) && (adm() || (emp('con') && inP(N().p)));
+      allow update: if hand(id) && (adm()
         || (emp('con') && inP(resource.data.p) && keys(['s', 'e', 'end', 'cur', 'un', 'docs']))
-        || (emp('files') && inP(resource.data.p) && keys(['docs']));
-      allow delete: if main();
+        || (emp('files') && inP(resource.data.p) && keys(['docs'])));
+      allow delete: if hand(id) && (main());
     }
     match /fin/{id} {
       allow read: if adm() || own(resource.data) || ten(resource.data) || (emp('pay') && inP(resource.data.p));
-      allow create: if adm() || (emp('con') && inP(N().p));
-      allow update: if adm() || (emp('pay') && inP(resource.data.p) && keys(['rent', 'n', 'pays']));
-      allow delete: if main();
+      allow create: if hand(id) && (adm() || (emp('con') && inP(N().p)));
+      allow update: if hand(id) && (adm() || (emp('pay') && inP(resource.data.p) && keys(['rent', 'n', 'pays'])));
+      allow delete: if hand(id) && (main());
     }
     match /sent/{id} {
       allow read: if adm() || ten(resource.data) || (emp('pay') && inP(resource.data.p));
@@ -68,10 +71,31 @@ service cloud.firestore {
         && doc('cons', N().c).cur == true && doc('cons', N().c).p == N().p
         && doc('cons', N().c).u == N().u && doc('cons', N().c).own == N().own;
       allow update: if adm()
-        || (ten(resource.data) && keys(['st']) && resource.data.st == 'done' && N().st in ['closed', 'work'])
+        || (ten(resource.data) && keys(['st']) && ((resource.data.st == 'done' && N().st in ['closed', 'work'])
+          || (resource.data.st in ['new', 'wait', 'rej', 'work', 'done'] && N().st == 'cancel')))
         || (own(resource.data) && resource.data.own[0] == U().ref && keys(['st']) && resource.data.st == 'wait' && N().st in ['work', 'rej'])
-        || (scope(resource.data) && resource.data.as == U().ref && keys(['st', 'after']) && resource.data.st == 'work' && N().st in ['done', 'wait']);
+        || (scope(resource.data) && resource.data.as == U().ref && keys(['st', 'after', 'doneAt']) && resource.data.st == 'work' && N().st in ['done', 'wait']);
       allow delete: if main();
+    }
+    // محادثة الطلب مع المستأجر
+    match /rmsgs/{id} {
+      allow read: if adm() || ten(resource.data) || scope(resource.data);
+      allow create: if N().sy == false && N().x is string && N().x.size() <= 2000
+        && ((adm() && N().by == 's')
+          || (ten(N()) && N().by == 't' && N().k in ['text', 'solved', 'again', 'cancel'] && doc('reqs', N().r).t == U().ref && doc('reqs', N().r).p == N().p)
+          || (r('emp') && N().by == 's' && scope(N()) && doc('reqs', N().r).as == U().ref && doc('reqs', N().r).p == N().p && doc('reqs', N().r).t == N().t));
+      allow delete: if main();
+    }
+    // أجهزة تنبيهات المستأجر، والإرسال من الخدمة
+    match /push_subs/{id} {
+      allow create, update: if ok() && N().uid == request.auth.uid && N().ref == U().ref && N().keys().hasOnly(['ref', 'uid', 'endpoint', 'keys', 'at'])
+        && N().endpoint.matches('https://.*') && N().endpoint.size() < 2000 && id.matches(request.auth.uid + '_.*');
+      allow delete: if ok() && resource.data.uid == request.auth.uid;
+    }
+    // العمائر المختارة وحالة النقل من أساسي
+    match /sync/{id} {
+      allow read: if adm();
+      allow write: if main() && id == 'cfg';
     }
     match /reqfin/{id} {
       allow read: if adm() || own(resource.data) || (emp('pay') && inP(resource.data.p)) || (r('emp') && resource.data.as == U().ref);
