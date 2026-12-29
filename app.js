@@ -1,5 +1,5 @@
 const $=i=>document.getElementById(i),E=s=>String(s??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt()+';'),F=n=>(Math.round(n*100)/100||0).toLocaleString('en-US'),R=n=>F(n)+' ريال';
-const {DB}=await import(window.DBSRC||'./db.js');
+const {DB}=await import(window.DBSRC||'./db.js?v=c2b78805');
 let TODAY;const day=()=>TODAY=new Date(Date.now()+108e5).toISOString().slice(0,10);day();
 const LIMIT=500,CO='شركة غسان القابضة';
 const iso=x=>x.toISOString().slice(0,10),addM=(d,m)=>{const x=new Date(d+'T00:00Z');x.setUTCMonth(x.getUTCMonth()+m);return iso(x)},addD=(d,n)=>iso(new Date(+new Date(d+'T00:00Z')+n*864e5)),days=d=>Math.round((new Date(d)-new Date(TODAY))/864e5),sum=(a,f)=>a.reduce((s,x)=>s+f(x),0);
@@ -246,3 +246,14 @@ D.addEventListener('close',()=>{if(tmp&&!busy){tmp=false;DB.signOut()}else setTi
 // زر الرئيسية: يظهر فقط لمن فتح الموقع من داخل تطبيق غسان القابضة
 {let on=false;try{if(document.referrer.startsWith(location.origin+'/rawabit'))sessionStorage.setItem('fromApp','1');on=sessionStorage.getItem('fromApp')=='1'}catch{}if(on&&(matchMedia('(display-mode: standalone)').matches||navigator.standalone===true))document.querySelectorAll('[data-home]').forEach(b=>{b.hidden=false;b.onclick=()=>location.href='/rawabit/'})}
 DB.onAuth(onUser);
+// تحديث تلقائي: يقارن رقم النسخة المفتوحة مع المنشورة
+{const MY=new URL(import.meta.url).searchParams.get('v'),P=location.pathname;let nw='',last=0,actT=Date.now(),typeT=0,fileT=0,hid=0,chk=false;
+ for(const n of ['pointerdown','keydown','wheel','touchmove'])document.addEventListener(n,()=>actT=Date.now(),{capture:true,passive:true});
+ document.addEventListener('input',()=>typeT=Date.now(),true);document.addEventListener('click',e=>{if(e.target.type=='file')fileT=Date.now()},true);
+ const inUse=()=>D.open||busy||/^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement?.tagName)||Date.now()-typeT<6e4||Date.now()-fileT<3e5||(!V.me&&($('phone').value||$('pin').value));
+ const go2=async()=>{try{sessionStorage.setItem('upd',nw)}catch{}const t=setTimeout(()=>location.reload(),6000);try{await(await fetch(P,{cache:'reload'})).text()}catch{}clearTimeout(t);location.reload()};
+ const bar=()=>{if($('upd'))return;const b=document.createElement('button');b.id='upd';b.type='button';b.className='b o';b.textContent='فيه تحديث جديد، اضغط للتحديث';b.onclick=()=>{if(busy)return;b.textContent='جاري التحديث…';go2()};document.body.append(b)};
+ const decide=fresh=>{if(!nw||document.visibilityState!='visible')return;let tried='';try{tried=sessionStorage.getItem('upd')}catch{}if(tried==nw)return;if(!inUse()&&(fresh||Date.now()-actT>18e4))go2();else bar()};
+ const check=async fresh=>{if(chk||!navigator.onLine)return;chk=true;last=Date.now();try{const r=await fetch(P,{cache:'no-store'}),v=r.ok&&(await r.text()).match(/app\.js\?v=([\w]+)/)?.[1];if(v&&v!=MY){nw=v;decide(fresh)}}catch{}chk=false};
+ document.addEventListener('visibilitychange',()=>{if(document.visibilityState!='visible')hid=Date.now();else check(Date.now()-hid>2e4)});
+ addEventListener('pageshow',e=>e.persisted&&check(true));setInterval(()=>{if(document.visibilityState!='visible')return;if(nw)decide(false);else if(Date.now()-last>12e4)check(false)},3e4);check(true)}
