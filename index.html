@@ -40,6 +40,7 @@ label{display:block;font-size:14px;color:var(--mut)}label>input:not([type=checkb
 <section id="login" hidden>
  <div class="ph" role="img" aria-label="فيلا حديثة مضيئة بالليل قدامها مسبح"></div>
  <div class="logo"><svg viewBox="0 0 34 34" aria-hidden="true"><path d="M3 31V13l11-7v25zM17 31V3l14 9v19z" fill="#fff"/><path d="M7 17h3v4H7zM21 14h5v4h-5zM21 22h5v4h-5z" fill="#ff9a3d"/></svg>إدارة الأملاك</div>
+<button type="button" class="hm" data-home hidden aria-label="رجوع لصفحة غسان القابضة"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 11l8-7 8 7v9H4zM10 20v-6h4v6"/></svg></button>
  <div class="t"><h1>شركة غسان القابضة</h1><p>المالك يتابع عقاراته، والمستأجر يرسل طلبه بصورة، والإدارة تتابع كل شي من مكان واحد.</p></div>
  <form id="lf"><label>رقم الجوال (أو إيميل المدير)<input id="phone" autocapitalize="none" autocomplete="username" placeholder="05xxxxxxxx" dir="ltr" style="text-align:right"></label><label>الرقم السري<input id="pin" type="password" autocomplete="current-password" placeholder="الرقم السري"></label><button class="b w">دخول</button></form>
  <div id="err" role="alert"></div>
@@ -73,10 +74,10 @@ dialog{width:min(560px,calc(100vw - 24px));max-height:90vh;overflow:auto;backgro
 @media(max-width:600px){.paper{padding:14px 10px}.paper table{font-size:13px}.paper th,.paper td{padding:8px 3px}}
 @media print{.top,header,.np,.back,main>h1,main>p{display:none!important}body{background:#fff}.paper{border-radius:0;padding:0}}
 </style>
-<div id="app" hidden><div class="top" aria-hidden="true"></div><header><div class="logo"><svg viewBox="0 0 34 34" aria-hidden="true"><path d="M3 31V13l11-7v25zM17 31V3l14 9v19z" fill="#fff"/><path d="M7 17h3v4H7zM21 14h5v4h-5zM21 22h5v4h-5z" fill="#ff9a3d"/></svg><span id="who"></span></div><nav id="nav" aria-label="الأقسام"></nav><div class="r" style="flex-wrap:nowrap;gap:8px"><button class="b" data-a="me">حسابي</button><button class="b" data-a="out">خروج</button></div></header><main id="main"></main></div>
+<div id="app" hidden><div class="top" aria-hidden="true"></div><header><div class="logo"><button type="button" class="hm" data-home hidden aria-label="رجوع لصفحة غسان القابضة"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 11l8-7 8 7v9H4zM10 20v-6h4v6"/></svg></button><svg viewBox="0 0 34 34" aria-hidden="true"><path d="M3 31V13l11-7v25zM17 31V3l14 9v19z" fill="#fff"/><path d="M7 17h3v4H7zM21 14h5v4h-5zM21 22h5v4h-5z" fill="#ff9a3d"/></svg><span id="who"></span></div><nav id="nav" aria-label="الأقسام"></nav><div class="r" style="flex-wrap:nowrap;gap:8px"><button class="b" data-a="me">حسابي</button><button class="b" data-a="out">خروج</button></div></header><main id="main"></main></div>
 <dialog id="dlg"></dialog><div id="toast" role="status" hidden></div><div id="busy" role="status" hidden><span></span>لحظة…</div>
-<style>#busy{position:fixed;inset:0;z-index:20;background:#000a;display:grid;place-content:center;justify-items:center;gap:12px;font-weight:600}#busy span{width:42px;height:42px;border-radius:50%;border:4px solid #fff3;border-top-color:var(--or);animation:sp 1s linear infinite}@keyframes sp{to{transform:rotate(1turn)}}dialog #busy{position:absolute}</style>
+<style>.hm{width:44px;height:44px;flex:none;border-radius:50%;border:1px solid #6b645c;background:#1a1816;color:#fff;padding:0;display:grid;place-items:center}.hm svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}#login>.hm{position:absolute;top:18px;left:max(5vw,16px)}.hm:not([hidden])+svg{display:none}#busy{position:fixed;inset:0;z-index:20;background:#000a;display:grid;place-content:center;justify-items:center;gap:12px;font-weight:600}#busy span{width:42px;height:42px;border-radius:50%;border:4px solid #fff3;border-top-color:var(--or);animation:sp 1s linear infinite}@keyframes sp{to{transform:rotate(1turn)}}dialog #busy{position:absolute}</style>
 
 
-<script type="module" src="app.js"></script>
+<script type="module" src="app.js?v=2"></script>
 </body></html>

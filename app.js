@@ -1,4 +1,4 @@
-const $=i=>document.getElementById(i),E=s=>String(s??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt()+';'),F=n=>(Math.round(n*100)/100).toLocaleString('en-US'),R=n=>F(n)+' ريال';
+const $=i=>document.getElementById(i),E=s=>String(s??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt()+';'),F=n=>(Math.round(n*100)/100||0).toLocaleString('en-US'),R=n=>F(n)+' ريال';
 const {DB}=await import(window.DBSRC||'./db.js');
 let TODAY;const day=()=>TODAY=new Date(Date.now()+108e5).toISOString().slice(0,10);day();
 const LIMIT=500,CO='شركة غسان القابضة';
@@ -243,4 +243,6 @@ document.addEventListener('input',e=>{if(e.target.id=='q'){const s=e.target.sele
 document.addEventListener('change',e=>{const t=e.target;if(t.id=='own'){V.own=t.value;draw()}if((t.id=='sf'||t.id=='st')&&t.value){V[t.id=='sf'?'f':'to']=t.value;draw()}});
 addEventListener('scroll',()=>document.querySelector('.top').style.setProperty('--dim',Math.max(.6,1-scrollY/900)),{passive:true});
 D.addEventListener('close',()=>{if(tmp&&!busy){tmp=false;DB.signOut()}else setTimeout(()=>dirty&&rebuild())});
+// زر الرئيسية: يظهر فقط لمن فتح الموقع من داخل تطبيق غسان القابضة
+{let on=false;try{if(document.referrer.startsWith(location.origin+'/rawabit'))sessionStorage.setItem('fromApp','1');on=sessionStorage.getItem('fromApp')=='1'}catch{}if(on&&(matchMedia('(display-mode: standalone)').matches||navigator.standalone===true))document.querySelectorAll('[data-home]').forEach(b=>{b.hidden=false;b.onclick=()=>location.href='/rawabit/'})}
 DB.onAuth(onUser);
