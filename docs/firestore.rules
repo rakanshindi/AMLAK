@@ -1,0 +1,139 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{db}/documents {
+    function U() { return get(/databases/$(db)/documents/users/$(request.auth.uid)).data; }
+    function main() { return request.auth != null && request.auth.token.email == 'MAIN_MANAGER_EMAIL'; }
+    function ok() { return request.auth != null && U().active == true && U().temp != true; }
+    function r(x) { return ok() && U().role == x; }
+    function adm() { return main() || r('mgr'); }
+    function emp(k) { return r('emp') && k in U().perm; }
+    function inP(p) { return p in U().ps; }
+    function own(d) { return r('owner') && U().ref in d.own; }
+    function ten(d) { return r('tenant') && U().ref == d.t; }
+    function scope(d) { return r('emp') && inP(d.p); }
+    function keys(a) { return request.resource.data.diff(resource.data).affectedKeys().hasOnly(a); }
+    function N() { return request.resource.data; }
+    function doc(c, id) { return get(/databases/$(db)/documents/$(c)/$(id)).data; }
+
+    match /props/{id} {
+      allow read: if adm() || own(resource.data) || (r('emp') && inP(id));
+      allow create, update: if adm();
+      allow delete: if main();
+    }
+    match /propfin/{id} {
+      allow read: if adm() || own(resource.data) || (emp('pay') && inP(id));
+      allow create, update: if adm();
+      allow delete: if main();
+    }
+    match /units/{id} {
+      allow read: if adm() || own(resource.data) || scope(resource.data);
+      allow create: if adm() || (emp('con') && inP(N().p));
+      allow update: if adm() || (emp('con') && inP(resource.data.p) && keys(['no']));
+      allow delete: if main();
+    }
+    match /cons/{id} {
+      allow read: if adm() || own(resource.data) || ten(resource.data) || scope(resource.data);
+      allow create: if adm() || (emp('con') && inP(N().p));
+      allow update: if adm()
+        || (emp('con') && inP(resource.data.p) && keys(['s', 'e', 'end', 'cur', 'un', 'docs']))
+        || (emp('files') && inP(resource.data.p) && keys(['docs']));
+      allow delete: if main();
+    }
+    match /fin/{id} {
+      allow read: if adm() || own(resource.data) || ten(resource.data) || (emp('pay') && inP(resource.data.p));
+      allow create: if adm() || (emp('con') && inP(N().p));
+      allow update: if adm() || (emp('pay') && inP(resource.data.p) && keys(['rent', 'n', 'pays']));
+      allow delete: if main();
+    }
+    match /sent/{id} {
+      allow read: if adm() || ten(resource.data) || (emp('pay') && inP(resource.data.p));
+      allow create: if ten(N()) && doc('fin', N().c).t == U().ref && doc('fin', N().c).p == N().p;
+      allow delete: if adm() || (emp('pay') && inP(resource.data.p));
+    }
+    match /exps/{id} {
+      allow read: if adm() || own(resource.data) || (emp('pay') && inP(resource.data.p)) || (r('emp') && resource.data.by == U().ref);
+      allow create: if adm() || (r('emp') && inP(N().p) && N().by == U().ref
+        && ('exp' in U().perm || doc('reqs', N().r).as == U().ref));
+      allow update: if adm() || (r('emp') && resource.data.by == U().ref && keys(['a', 'd', 'note']) && doc('reqs', resource.data.r).as == U().ref);
+      allow delete: if main();
+    }
+    match /trans/{id} {
+      allow read: if adm() || (r('owner') && resource.data.o == U().ref);
+      allow create, update: if adm();
+      allow delete: if main();
+    }
+    match /reqs/{id} {
+      allow read: if adm() || own(resource.data) || ten(resource.data) || scope(resource.data);
+      allow create: if adm() || ten(N()) && N().st == 'new' && doc('cons', N().c).t == U().ref
+        && doc('cons', N().c).cur == true && doc('cons', N().c).p == N().p
+        && doc('cons', N().c).u == N().u && doc('cons', N().c).own == N().own;
+      allow update: if adm()
+        || (ten(resource.data) && keys(['st']) && resource.data.st == 'done' && N().st in ['closed', 'work'])
+        || (own(resource.data) && resource.data.own[0] == U().ref && keys(['st']) && resource.data.st == 'wait' && N().st in ['work', 'rej'])
+        || (scope(resource.data) && resource.data.as == U().ref && keys(['st', 'after']) && resource.data.st == 'work' && N().st in ['done', 'wait']);
+      allow delete: if main();
+    }
+    match /reqfin/{id} {
+      allow read: if adm() || own(resource.data) || (emp('pay') && inP(resource.data.p)) || (r('emp') && resource.data.as == U().ref);
+      allow create: if adm();
+      allow update: if adm()
+        || (own(resource.data) && resource.data.own[0] == U().ref && keys(['ok', 'why']))
+        || (r('emp') && resource.data.as == U().ref && keys(['est', 'cost', 'ok']) && (N().ok == resource.data.ok || N().ok == false));
+      allow delete: if main();
+    }
+    match /files/{id} {
+      allow read: if adm() || (own(resource.data) && resource.data.priv == false)
+        || (emp('files') && resource.data.priv == false && resource.data.ps.hasAny(U().ps));
+      allow create: if adm() || (emp('files') && N().priv == false && U().ps.hasAll(N().ps));
+      allow update: if adm();
+      allow delete: if main();
+    }
+    match /people/{id} {
+      allow read: if adm() || (ok() && U().ref == id) || (r('emp') && resource.data.ps.hasAny(U().ps));
+      allow create: if adm() || (emp('con') && N().kind in ['owner', 'tenant']);
+      allow update: if adm() || (emp('con') && keys(['ps']) && resource.data.ps.hasAny(U().ps));
+      allow delete: if main();
+    }
+    match /staff/{id} {
+      allow read: if adm() || (ok() && U().ref == id);
+      allow create: if main() || (r('mgr') && N().role == 'emp');
+      allow update: if main() || (r('mgr') && resource.data.role == 'emp' && N().role == 'emp');
+      allow delete: if main();
+    }
+    match /users/{uid} {
+      function low(d) { return d.role in ['owner', 'tenant', 'emp']; }
+      allow read: if adm() || (request.auth != null && request.auth.uid == uid);
+      allow create: if main() || (uid != request.auth.uid && ((r('mgr') && low(N())) || (emp('con') && N().role in ['owner', 'tenant'])));
+      allow update: if main() || (r('mgr') && uid != request.auth.uid && low(resource.data) && low(N()))
+        || (request.auth != null && request.auth.uid == uid && keys(['temp']) && N().temp == false);
+      allow delete: if main() || (r('mgr') && low(resource.data));
+    }
+    match /logins/{phone} {
+      allow get: if true;
+      allow create: if main() || ((r('mgr') || emp('con')) && N().k == 'x');
+      allow update: if main() || (r('mgr') && resource.data.k == 'x' && N().k == 'x');
+      allow delete: if main() || (r('mgr') && resource.data.k == 'x');
+    }
+    match /blobs/{id} {
+      function see(b) {
+        return main() || r('mgr')
+          || (b.c == 'trans' ? (r('owner') && doc('trans', b.pid).o == U().ref)
+          : b.c == 'files' ? (doc('files', b.pid).priv == false && (own(doc('files', b.pid)) || (emp('files') && doc('files', b.pid).ps.hasAny(U().ps))))
+          : b.c == 'exps' ? (own(doc('exps', b.pid)) || (emp('pay') && inP(doc('exps', b.pid).p)) || b.by == request.auth.uid)
+          : b.c == 'fin' ? (own(doc('fin', b.pid)) || ten(doc('fin', b.pid)) || (emp('pay') && inP(doc('fin', b.pid).p)))
+          : b.c == 'cons' ? (own(doc('cons', b.pid)) || ten(doc('cons', b.pid)) || (emp('files') && inP(doc('cons', b.pid).p)))
+          : b.c == 'reqs' ? (own(doc('reqs', b.pid)) || ten(doc('reqs', b.pid)) || scope(doc('reqs', b.pid)))
+          : false);
+      }
+      allow get: if see(resource.data);
+      allow create: if N().by == request.auth.uid && N().d is string
+        && (adm() || (r('tenant') && N().c in ['reqs', 'fin']) || r('emp'));
+      allow delete: if adm() || (ok() && resource.data.by == request.auth.uid);
+    }
+    match /logs/{id} {
+      allow read: if main();
+      allow create: if (main() || ok()) && N().by == request.auth.uid;
+    }
+    match /backups/{id} { allow read, write: if main(); }
+  }
+}
