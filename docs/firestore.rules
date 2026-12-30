@@ -154,6 +154,13 @@ service cloud.firestore {
         && (adm() || (r('tenant') && N().c in ['reqs', 'fin']) || r('emp'));
       allow delete: if adm() || (ok() && resource.data.by == request.auth.uid);
     }
+    // رسائل SMS: الإرسال والسجل من الخدمة فقط، والإعدادات للمدير الرئيسي
+    match /sms/{id} { allow read: if adm(); }
+    match /cfg/{id} {
+      allow get: if id == 'pub' || adm();
+      allow list: if adm();
+      allow write: if main() && id in ['pub', 'sms'];
+    }
     match /logs/{id} {
       allow read: if main();
       allow create: if (main() || ok()) && N().by == request.auth.uid;

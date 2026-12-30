@@ -1,6 +1,6 @@
 // طبقة الاتصال بقاعدة البيانات
 import { initializeApp, deleteApp } from 'https://www.gstatic.com/firebasejs/11.10.0/firebase-app.js';
-import { getAuth, onAuthStateChanged, signInWithEmailAndPassword, signOut, createUserWithEmailAndPassword, updatePassword, reauthenticateWithCredential, EmailAuthProvider, sendPasswordResetEmail } from 'https://www.gstatic.com/firebasejs/11.10.0/firebase-auth.js';
+import { getAuth, onAuthStateChanged, signInWithEmailAndPassword, signOut, createUserWithEmailAndPassword, updatePassword, reauthenticateWithCredential, EmailAuthProvider, sendPasswordResetEmail, signInWithCustomToken } from 'https://www.gstatic.com/firebasejs/11.10.0/firebase-auth.js';
 import { getFirestore, doc, getDoc, getDocs, collection, query, where, orderBy, limit, onSnapshot, runTransaction } from 'https://www.gstatic.com/firebasejs/11.10.0/firebase-firestore.js';
 
 const cfg = { apiKey: 'AIzaSyA82aMmqzj3v3MnJ-eUbgKaHRLDIDl6-GY', authDomain: 'amlak-f4261.firebaseapp.com', projectId: 'amlak-f4261', messagingSenderId: '1079855720544', appId: '1:1079855720544:web:ddb51c5e7b8b452a39bb05' };
@@ -11,6 +11,8 @@ const late = (p, ms) => Promise.race([p, new Promise((_, no) => setTimeout(() =>
 export const DB = {
   onAuth: cb => onAuthStateChanged(auth, u => cb(u && { uid: u.uid, email: u.email })),
   signIn: (email, pw) => signInWithEmailAndPassword(auth, email, pw),
+  signInTk: tk => signInWithCustomToken(auth, tk),
+  token: () => auth.currentUser.getIdToken(),
   signOut: () => signOut(auth),
   resetMail: email => { auth.languageCode = 'ar'; return sendPasswordResetEmail(auth, email); },
   async setPw(old, pw) {
