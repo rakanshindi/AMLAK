@@ -2,7 +2,7 @@ const $=i=>document.getElementById(i),E=s=>String(s??'').replace(/[&<>"']/g,c=>'
 const {DB}=await import(window.DBSRC||'./db.js?v=2e896f49');
 const SM=await import('./sms-core.js?v=5d302c4b');
 // رابط خدمة الرسائل. طول ما هو فاضي الرسائل مقفلة وما ينرسل شي
-const SMSU=window.SMSU??'';
+const SMSU=window.SMSU??'https://script.google.com/macros/s/AKfycbxU7K--zsVeeEtGE3q6LH8wxyavFQNy5pMsbaByHjgThf-U2yOWMTqjmWlJSHzMpMfm/exec';
 let TODAY;const day=()=>TODAY=new Date(Date.now()+108e5).toISOString().slice(0,10);day();
 const LIMIT=500,CO='شركة غسان القابضة';
 const iso=x=>x.toISOString().slice(0,10),addM=(d,m)=>{const x=new Date(d+'T00:00Z');x.setUTCMonth(x.getUTCMonth()+m);return iso(x)},addD=(d,n)=>iso(new Date(+new Date(d+'T00:00Z')+n*864e5)),days=d=>Math.round((new Date(d)-new Date(TODAY))/864e5),sum=(a,f)=>a.reduce((s,x)=>s+f(x),0);

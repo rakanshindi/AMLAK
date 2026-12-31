@@ -38,7 +38,7 @@ function claim_(id, d) {
 }
 // ===== فورجوالي =====
 function j_(method, path, body) {
-  var o = { method: method, muteHttpExceptions: true, headers: { Accept: 'application/json', Authorization: 'Basic ' + Utilities.base64Encode(prop_('J_KEY') + ':' + prop_('J_SECRET')) } }; if (body) { o.contentType = 'application/json'; o.payload = JSON.stringify(body); }
+  var o = { method: method, muteHttpExceptions: true, headers: { Accept: 'application/json', 'Content-Type': 'application/json', Authorization: 'Basic ' + Utilities.base64Encode(prop_('J_KEY') + ':' + prop_('J_SECRET')) } }; if (body) { o.contentType = 'application/json'; o.payload = JSON.stringify(body); }
   var r = UrlFetchApp.fetch(J + path, o), d = null; try { d = JSON.parse(r.getContentText()); } catch (e) {} return { c: r.getResponseCode(), d: d };
 }
 // ok وصلت لفورجوالي، err رفضوها، unk ما ندري (انقطع الرد) فما تنعاد لحالها
@@ -51,7 +51,7 @@ function sms_(ph, text) {
 }
 function state_() {
   var s = { at: Date.now(), bal: null, err: '' };
-  try { var r = j_('get', 'me/packages?is_active=1&order_by=id&order_by_type=desc&page=1&page_size=10&return_collection=0'); if (r.c === 200 && r.d && r.d.total_balance != null) s.bal = Number(r.d.total_balance); else s.err = 'فورجوالي رفضت المفتاح: ' + r.c; } catch (e) { s.err = 'ما قدرت أتصل بفورجوالي'; }
+  try { var r = j_('get', 'me/packages?is_active=1&order_by=id&order_by_type=desc&page=1&page_size=10&return_collection=0'); if (r.c === 200 && r.d && r.d.total_balance != null) s.bal = Number(r.d.total_balance); else s.err = 'فورجوالي رفضت: ' + ((r.d && r.d.message) || r.c); } catch (e) { s.err = 'ما قدرت أتصل بفورجوالي'; }
   patch_('cfg/state', s); return s;
 }
 // ===== الإرسال =====
