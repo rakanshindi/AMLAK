@@ -101,7 +101,7 @@ var API = {
   // رسالة يختارها المدير لعقود محددة
   hand: function (q, u, cfg) {
     if (!KINDS[q.k] || !KINDS[q.k].hand) return { e: 'نوع الرسالة غير معروف.' }; var D = load_(), ch = 0, seen = {}, v = (q.v || []).map(function (x) { return String(x).replace(/\s+/g, ' ').trim().slice(0, 30); });
-    var l = (q.l || []).slice(0, 200).map(function (i) { if (!D.cons[i.c]) { ch++; return null; } var m = one(D, i.c, q.k, q.k === 'call' ? [D.cons[i.c].un] : v, cfg, String(q.id).replace(/\W/g, '').slice(0, 40) + '_' + i.c); if (m.x !== i.x || m.ph !== i.ph || (m.no && !(m.no === 'dup' && i.f))) { ch++; return null; } var key = m.ph + m.x; if (seen[key]) return null; seen[key] = 1; return m; }).filter(Boolean);
+    var l = (q.l || []).slice(0, 200).map(function (i) { if (!D.cons[i.c]) { ch++; return null; } var m = one(D, i.c, q.k, KINDS[q.k].own ? ownVals(q.k, D.cons[i.c]) : v, cfg, String(q.id).replace(/\W/g, '').slice(0, 40) + '_' + i.c); if (m.x !== i.x || m.ph !== i.ph || (m.no && !(m.no === 'dup' && i.f))) { ch++; return null; } var key = m.ph + m.x; if (seen[key]) return null; seen[key] = 1; return m; }).filter(Boolean);
     var n = batch_(l, u.ref); n.ch = ch; return { n: n };
   },
   test: function (q, u, cfg) { if (u.role !== 'main') return { e: 'التجربة للمدير الرئيسي فقط.' }; if (!okPhone(q.ph) || !KINDS[q.k]) return { e: 'رقم الجوال غير صحيح.' }; var st = push_({ id: 'test_' + Utilities.getUuid(), k: q.k, tn: 'تجربة', ph: q.ph, x: fill(textOf(cfg, q.k), KINDS[q.k].eg) }, u.ref); state_(); return { st: st }; },

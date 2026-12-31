@@ -7,8 +7,14 @@ var KINDS = {
   got: { n: 'استلام دفعة', a: ['المبلغ', 'الوحدة'], x: 'غسان القابضة: استلمنا {1} ريال من إيجار الوحدة {2} وشكرا لكم', eg: ['6000', '12'] },
   end: { n: 'قرب نهاية العقد', a: ['الوحدة', 'التاريخ'], x: 'غسان القابضة: عقد الوحدة {1} ينتهي في {2} ونأمل التواصل للتجديد', eg: ['12', '2027/01/30'] },
   cut: { n: 'قطع خدمة أو صيانة', a: ['الخدمة', 'اليوم', 'من', 'إلى'], x: 'غسان القابضة: سيتم قطع {1} يوم {2} من {3} إلى {4} ونعتذر', eg: ['الماء', 'الأحد', '9 ص', '12 م'], hand: 1 },
-  call: { n: 'طلب تواصل', a: ['الوحدة'], x: 'غسان القابضة: نأمل تواصلكم مع الإدارة بخصوص الوحدة {1} وشكرا', eg: ['12'], hand: 1 }
+  call: { n: 'طلب تواصل', a: ['الوحدة'], x: 'غسان القابضة: نأمل تواصلكم مع الإدارة بخصوص الوحدة {1} وشكرا', eg: ['12'], hand: 1, own: 1 },
+  elec: { n: 'رقم حساب الكهرباء', a: ['اسم المستأجر', 'رقم الحساب'], x: 'مرحبا {1} رقم عداد الكهرباء الخاص بوحدتك هو {2}', eg: ['راكان', '30012345678'], hand: 1, own: 1, ea: 1 },
+  etr: { n: 'نقل حساب الكهرباء', a: ['رقم الحساب', 'الوحدة'], x: 'غسان القابضة: نأمل نقل حساب الكهرباء {1} للوحدة {2} باسمكم', eg: ['30012345678', '12'], hand: 1, own: 1, ea: 1 },
+  ebill: { n: 'سداد فاتورة الكهرباء', a: ['رقم الحساب'], x: 'غسان القابضة: نأمل سداد فاتورة الكهرباء للحساب {1} وشكرا', eg: ['30012345678'], hand: 1, own: 1, ea: 1 }
 };
+// خانات تنسحب من عقد المستأجر نفسه، ما يكتبها المدير. الاسم مقصوص على 25 حرف مثل القالب المسجل
+const nick = s => { const w = String(s || '').replace(/\s+/g, ' ').trim().split(' '); let o = w.shift().slice(0, 25); while (w.length && (o + ' ' + w[0]).length <= 25) o += ' ' + w.shift(); return o; };
+var ownVals = (k, c) => ({ call: [c.un], elec: [nick(c.tn), c.ea], etr: [c.ea, c.un], ebill: [c.ea] })[k];
 var conf = c => ({ mode: 'off', before: 7, late: 3, end: 30, texts: {}, stop: {}, mgr: {}, ...(c || {}) });
 var textOf = (cfg, k) => (cfg.texts && cfg.texts[k]) || KINDS[k].x;
 var fill = (t, v) => t.replace(/\{(\d)\}/g, (_, i) => v[i - 1] ?? '');
@@ -17,14 +23,14 @@ var parts = t => t.length <= 70 ? 1 : Math.ceil(t.length / 67);
 var badText = (k, t) => {
   const n = KINDS[k].a.length, f = (t.match(/\{\d\}/g) || []).sort().join();
   if (f !== Array.from({ length: n }, (_, i) => `{${i + 1}}`).join()) return `لازم تكون فيه الخانات ${Array.from({ length: n }, (_, i) => `{${i + 1}}`).join(' و ')}، كل وحدة مرة.`;
-  if (/^\s*\{\d\}|\{\d\}\s*$/.test(t)) return 'ما ينفع النص يبدأ أو ينتهي بخانة.';
+  if (/^\s*\{\d\}/.test(t)) return 'ما ينفع النص يبدأ بخانة.'; if (/\}\s*\{/.test(t)) return 'لازم يكون بين كل خانتين كلام.';
   return /[\r\n]/.test(t) ? 'اكتبه في سطر واحد.' : '';
 };
 var okPhone = p => /^05\d{8}$/.test(p || '');
 const gap = (a, b) => Math.round((Date.parse(a) - Date.parse(b)) / 864e5), slash = d => d.replace(/-/g, '/'), isD = d => /^\d{4}-\d\d-\d\d$/.test(d || '');
 const flat = s => String(s || '').replace(/[أإآ]/g, 'ا').replace(/ة/g, 'ه').replace(/\s+/g, ' ').trim(), money = n => String(Math.round(n * 100) / 100);
 // أسباب توقف الرسالة لين يراجعها المدير
-var WHY = { phone: 'الجوال ناقص أو غير صحيح', dup: 'نفس الجوال مكتوب لأكثر من اسم', unit: 'رقم الوحدة ناقص', ended: 'مدة العقد منتهية والعقد ما تقفل', stop: 'موقّف عنه الرسائل', gone: 'بيانات المستأجر ناقصة' };
+var WHY = { phone: 'الجوال ناقص أو غير صحيح', dup: 'نفس الجوال مكتوب لأكثر من اسم', unit: 'رقم الوحدة ناقص', ended: 'مدة العقد منتهية والعقد ما تقفل', stop: 'موقّف عنه الرسائل', ea: 'رقم حساب الكهرباء ناقص', gone: 'بيانات المستأجر ناقصة' };
 // D = {cons, fin, sent, people} كل وحدة {id: بيانات}. يرجع من تتوقف رسالته ولماذا
 var block = (D, id, cfg) => {
   const c = D.cons[id], p = c && D.people[c.t]; if (!c || !p) return 'gone';
@@ -34,7 +40,7 @@ var block = (D, id, cfg) => {
   return '';
 };
 // رسالة واحدة: الاسم والجوال والوحدة من نفس العقد دائما
-var one = (D, id, k, v, cfg, key) => { const c = D.cons[id], p = D.people[c.t] || {}; return { id: key, c: id, k, t: c.t, tn: c.tn || p.name || '', p: c.p, pn: c.pn || '', un: c.un || '', ph: p.phone || '', x: fill(textOf(cfg, k), v), no: block(D, id, cfg) }; };
+var one = (D, id, k, v, cfg, key) => { const c = D.cons[id], p = D.people[c.t] || {}; return { id: key, c: id, k, t: c.t, tn: c.tn || p.name || '', p: c.p, pn: c.pn || '', un: c.un || '', ph: p.phone || '', x: fill(textOf(cfg, k), v), no: block(D, id, cfg) || (KINDS[k].ea && !/^\d{5,20}$/.test(String(c.ea || '')) ? 'ea' : '') }; };
 var due = (D, cfg, today) => {
   const out = [];
   for (const id in D.cons) {
@@ -161,7 +167,7 @@ var API = {
   // رسالة يختارها المدير لعقود محددة
   hand: function (q, u, cfg) {
     if (!KINDS[q.k] || !KINDS[q.k].hand) return { e: 'نوع الرسالة غير معروف.' }; var D = load_(), ch = 0, seen = {}, v = (q.v || []).map(function (x) { return String(x).replace(/\s+/g, ' ').trim().slice(0, 30); });
-    var l = (q.l || []).slice(0, 200).map(function (i) { if (!D.cons[i.c]) { ch++; return null; } var m = one(D, i.c, q.k, q.k === 'call' ? [D.cons[i.c].un] : v, cfg, String(q.id).replace(/\W/g, '').slice(0, 40) + '_' + i.c); if (m.x !== i.x || m.ph !== i.ph || (m.no && !(m.no === 'dup' && i.f))) { ch++; return null; } var key = m.ph + m.x; if (seen[key]) return null; seen[key] = 1; return m; }).filter(Boolean);
+    var l = (q.l || []).slice(0, 200).map(function (i) { if (!D.cons[i.c]) { ch++; return null; } var m = one(D, i.c, q.k, KINDS[q.k].own ? ownVals(q.k, D.cons[i.c]) : v, cfg, String(q.id).replace(/\W/g, '').slice(0, 40) + '_' + i.c); if (m.x !== i.x || m.ph !== i.ph || (m.no && !(m.no === 'dup' && i.f))) { ch++; return null; } var key = m.ph + m.x; if (seen[key]) return null; seen[key] = 1; return m; }).filter(Boolean);
     var n = batch_(l, u.ref); n.ch = ch; return { n: n };
   },
   test: function (q, u, cfg) { if (u.role !== 'main') return { e: 'التجربة للمدير الرئيسي فقط.' }; if (!okPhone(q.ph) || !KINDS[q.k]) return { e: 'رقم الجوال غير صحيح.' }; var st = push_({ id: 'test_' + Utilities.getUuid(), k: q.k, tn: 'تجربة', ph: q.ph, x: fill(textOf(cfg, q.k), KINDS[q.k].eg) }, u.ref); state_(); return { st: st }; },
