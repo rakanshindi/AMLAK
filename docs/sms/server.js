@@ -55,7 +55,7 @@ function state_() {
   patch_('cfg/state', s); return s;
 }
 // ===== الإرسال =====
-function load_() { return { cons: find_('cons', 'cur', true), fin: find_('fin'), sent: find_('sent'), people: find_('people', 'kind', 'tenant') }; }
+function load_() { return { cons: find_('cons'), msgs: find_('sms', 'k', 'late'), fin: find_('fin'), sent: find_('sent'), people: find_('people', 'kind', 'tenant') }; }
 function push_(m, who) {
   var d = { k: m.k, c: m.c || '', t: m.t || '', tn: m.tn || '', p: m.p || '', pn: m.pn || '', un: m.un || '', ph: m.ph, x: m.x, at: Date.now(), by: who, st: 'try', err: '' };
   if (!claim_(m.id, d)) return 'was'; var r = sms_(m.ph, m.x); patch_('sms/' + m.id, r); return r.st;
@@ -69,39 +69,54 @@ function user_(tk, cfg) {
 }
 function hash_(s) { return Utilities.base64Encode(Utilities.computeHmacSha256Signature(s, prop_('J_SECRET') + 'otp')); }
 function count_(k, max, sec) { var c = CacheService.getScriptCache(), n = Number(c.get(k) || 0); if (n >= max) return false; c.put(k, String(n + 1), sec); return true; }
+// صاحب الجوال: حسابه الموجود، أو مستأجر عليه عقد ساري وما له حساب. المدراء والموقوفين ما يدخلون بالرمز
+function who_(ph) {
+  var l = get_('logins/' + ph), us, id, u; if (l && l.k !== 'x') return null;
+  if (l && l.e) { us = find_('users', 'e', l.e); id = Object.keys(us)[0]; u = us[id]; if (u) return u.active && ['owner', 'tenant', 'emp'].indexOf(u.role) >= 0 ? { id: id, ref: u.ref, role: u.role, temp: !!u.temp } : null; }
+  var all = find_('people', 'phone', ph), ids = Object.keys(all).filter(function (t) { if (all[t].kind !== 'tenant') return false; var cs = find_('cons', 't', t); return Object.keys(cs).some(function (i) { return cs[i].cur; }); });
+  if (ids.length !== 1) return null; // رقم على أكثر من مستأجر ساري: ما نخمن
+  var t = ids[0];
+  us = find_('users', 'ref', t); id = Object.keys(us)[0]; if (id) return us[id].active ? { id: id, ref: t, role: 'tenant', temp: !!us[id].temp, e: us[id].e } : null;
+  return { id: '', ref: t, role: 'tenant' };
+}
+// بعد ما يتأكد الرمز: يفتح حساب المستأجر لحاله أول مرة، ويدخل على طول بدون رقم سري
+function uid_(ph, w) {
+  if (!w.id) { var id = 't' + Utilities.getUuid().replace(/-/g, ''), e = id + '@' + PROJ + '.firebaseapp.com'; patch_('users/' + id, { role: 'tenant', ref: w.ref, active: true, temp: false, e: e, otp: true }); patch_('logins/' + ph, { e: e, k: 'x' }); return id; }
+  if (w.e) patch_('logins/' + ph, { e: w.e, k: 'x' });
+  if (w.role === 'tenant' && w.temp) patch_('users/' + w.id, { temp: false, otp: true });
+  return w.id;
+}
 var API = {
   // رمز الدخول: للملاك والمستأجرين والموظفين. المدراء دخولهم بالرقم السري فقط
   otp: function (q) {
     var ph = String(q.ph || ''), c = CacheService.getScriptCache(), pub = get_('cfg/pub'); if (!okPhone(ph)) return { e: 'اكتب رقم الجوال: 10 أرقام تبدأ بـ 05.' }; if (!pub || !pub.otp) return { e: 'الدخول بالرمز مقفل الحين. ادخل بالرقم السري.' };
     if (c.get('w' + ph)) return { e: 'أرسلنا لك رمز قبل شوي. انتظر دقيقة واطلب غيره.' };
-    var hr = Math.floor(Date.now() / 36e5);
-    if (!count_('g' + hr, 60, 3700) || !count_('h' + ph + hr, 5, 3700)) return { e: 'طلبات كثيرة. ادخل بالرقم السري أو جرب بعد ساعة.' };
-    c.put('w' + ph, '1', 60);
-    var l = get_('logins/' + ph), us = l && l.k === 'x' ? find_('users', 'e', l.e) : {}, id = Object.keys(us)[0], u = us[id];
-    // نفس الرد للمسجل وغير المسجل
-    if (!u || !u.active || ['owner', 'tenant', 'emp'].indexOf(u.role) < 0) return { ok: 1 };
+    var hr = Math.floor(Date.now() / 36e5), w = who_(ph); c.put('w' + ph, '1', 60);
+    // نفس الرد للمسجل وغير المسجل. والحد ينحسب على الأرقام المسجلة فقط، عشان ما يوقف أحد الدخول على الكل بأرقام وهمية
+    if (!w) return { ok: 1 };
+    if (!count_('h' + ph + hr, 5, 3700) || !count_('g' + hr, 100, 3700)) return { e: 'طلبات كثيرة. ادخل بالرقم السري أو جرب بعد ساعة.' };
     var code = String(100000 + parseInt(Utilities.getUuid().replace(/-/g, '').slice(0, 8), 16) % 900000), cfg = conf(get_('cfg/sms'));
-    c.put('o' + ph, JSON.stringify({ h: hash_(ph + code), n: 0, u: id }), 600);
+    c.put('o' + ph, JSON.stringify({ h: hash_(ph + code), n: 0 }), 600);
     var r = sms_(ph, fill(textOf(cfg, 'otp'), [code]));
-    fs_('post', '/sms?documentId=otp_' + Utilities.getUuid(), fields_({ k: 'otp', t: u.ref, tn: '', ph: ph, x: 'رمز دخول', at: Date.now(), by: '', st: r.st, err: r.err }));
+    fs_('post', '/sms?documentId=otp_' + Utilities.getUuid(), fields_({ k: 'otp', t: w.ref, tn: '', ph: ph, x: 'رمز دخول', at: Date.now(), by: '', st: r.st, err: r.err }));
     return r.st === 'err' ? { e: 'ما قدرنا نرسل الرمز. ادخل بالرقم السري.' } : { ok: 1 };
   },
   chk: function (q) {
     var ph = String(q.ph || ''), c = CacheService.getScriptCache(), no = { e: 'الرمز غير صحيح أو انتهى وقته.' }, o = JSON.parse(c.get('o' + ph) || 'null'); if (!o) return no;
     if (o.n >= 5) { c.remove('o' + ph); return { e: 'محاولات كثيرة. اطلب رمز جديد.' }; }
     if (hash_(ph + String(q.code || '')) !== o.h) { o.n++; c.put('o' + ph, JSON.stringify(o), 300); return no; }
-    c.remove('o' + ph); return { tk: jwt_(function (sa) { return { sub: sa.client_email, aud: 'https://identitytoolkit.googleapis.com/google.identity.identitytoolkit.v1.IdentityToolkit', uid: o.u }; }) };
+    c.remove('o' + ph); var w = who_(ph), uid = w && uid_(ph, w); if (!uid) return no; return { tk: jwt_(function (sa) { return { sub: sa.client_email, aud: 'https://identitytoolkit.googleapis.com/google.identity.identitytoolkit.v1.IdentityToolkit', uid: uid }; }) };
   },
   // قائمة اليوم: نحسبها من جديد هنا، ونرسل فقط اللي طابق اللي شافه المدير بالضبط
   send: function (q, u, cfg) {
     var all = {}, D = load_(), ch = 0; due(D, cfg, today_()).forEach(function (m) { all[m.id] = m; });
-    var l = (q.l || []).slice(0, 200).map(function (i) { var m = all[i.id]; if (!m || m.x !== i.x || m.ph !== i.ph || (m.no && !(m.no === 'dup' && i.f))) { ch++; return null; } return m; }).filter(Boolean);
+    var l = (q.l || []).slice(0, 200).map(function (i) { var m = all[i.id]; if (!m || m.x !== i.x || m.ph !== i.ph || (m.no && !(CANF[m.no] && i.f))) { ch++; return null; } return m; }).filter(Boolean);
     var n = batch_(l, u.ref); n.ch = ch; return { n: n };
   },
   // رسالة يختارها المدير لعقود محددة
   hand: function (q, u, cfg) {
     if (!KINDS[q.k] || !KINDS[q.k].hand) return { e: 'نوع الرسالة غير معروف.' }; var D = load_(), ch = 0, seen = {}, v = (q.v || []).map(function (x) { return String(x).replace(/\s+/g, ' ').trim().slice(0, 30); });
-    var l = (q.l || []).slice(0, 200).map(function (i) { if (!D.cons[i.c]) { ch++; return null; } var m = one(D, i.c, q.k, KINDS[q.k].own ? ownVals(q.k, D.cons[i.c]) : v, cfg, String(q.id).replace(/\W/g, '').slice(0, 40) + '_' + i.c); if (m.x !== i.x || m.ph !== i.ph || (m.no && !(m.no === 'dup' && i.f))) { ch++; return null; } var key = m.ph + m.x; if (seen[key]) return null; seen[key] = 1; return m; }).filter(Boolean);
+    var l = (q.l || []).slice(0, 200).map(function (i) { if (!D.cons[i.c] || !D.cons[i.c].cur) { ch++; return null; } var m = one(D, i.c, q.k, KINDS[q.k].own ? ownVals(q.k, D.cons[i.c]) : v, cfg, String(q.id).replace(/\W/g, '').slice(0, 40) + '_' + i.c); if (m.x !== i.x || m.ph !== i.ph || (m.no && !(CANF[m.no] && i.f))) { ch++; return null; } var key = m.ph + m.x; if (seen[key]) return null; seen[key] = 1; return m; }).filter(Boolean);
     var n = batch_(l, u.ref); n.ch = ch; return { n: n };
   },
   test: function (q, u, cfg) { if (u.role !== 'main') return { e: 'التجربة للمدير الرئيسي فقط.' }; if (!okPhone(q.ph) || !KINDS[q.k]) return { e: 'رقم الجوال غير صحيح.' }; var st = push_({ id: 'test_' + Utilities.getUuid(), k: q.k, tn: 'تجربة', ph: q.ph, x: fill(textOf(cfg, q.k), KINDS[q.k].eg) }, u.ref); state_(); return { st: st }; },

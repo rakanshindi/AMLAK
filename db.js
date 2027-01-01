@@ -35,6 +35,7 @@ export const DB = {
     return onSnapshot(q, s => { const o = {}; s.forEach(d => o[d.id] = d.data()); cb(o); }, err);
   },
   // كل العمليات تنحفظ مع بعض أو ما ينحفظ شي
-  tx: ops => late(runTransaction(db, async t => { for (const o of ops) o.op === 'del' ? t.delete(ref(o.path)) : o.op === 'upd' ? t.update(ref(o.path), o.data) : t.set(ref(o.path), o.data); }), 60000),
+  // was: القيمة اللي كانت على الشاشة. إذا غيرها أحد ثاني قبل الحفظ نوقف عشان ما نمسح تعديله
+  tx: (ops, same) => late(runTransaction(db, async t => { if (same) { const l = ops.filter(o => o.was), ss = await Promise.all(l.map(o => t.get(ref(o.path)))); l.forEach((o, i) => { const d = ss[i].data() || {}; for (const f in o.was) if (!same(d[f], o.was[f])) throw Object.assign(new Error('changed'), { code: 'changed' }); }); } for (const o of ops) o.op === 'del' ? t.delete(ref(o.path)) : o.op === 'upd' ? t.update(ref(o.path), o.data) : t.set(ref(o.path), o.data); }), 60000),
   async ids(col) { return (await getDocs(collection(db, col))).docs.map(d => d.id); }
 };

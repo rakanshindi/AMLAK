@@ -15,6 +15,11 @@ service cloud.firestore {
     function N() { return request.resource.data; }
     function doc(c, id) { return get(/databases/$(db)/documents/$(c)/$(id)).data; }
 
+    // تواريخ وصور المستأجر بشكلها الصحيح فقط، عشان ما ينحط فيها كود
+    function day(x) { return x is string && x.matches('[0-9]{4}-[0-9]{2}-[0-9]{2}'); }
+    function pic(f) { return f is map && f.fid is string && f.fid.matches('[A-Za-z0-9_-]{1,80}') && f.k is int && f.k > 0 && f.k < 20; }
+    function pics(l) { return l is list && l.size() <= 10 && (l.size() < 1 || pic(l[0])) && (l.size() < 2 || pic(l[1])) && (l.size() < 3 || pic(l[2])); }
+
     // أملاك شركة غسان القابضة (g_) تنكتب من الربط مع أساسي فقط
     function hand(id) { return !id.matches('g_.*'); }
 
@@ -50,7 +55,8 @@ service cloud.firestore {
     }
     match /sent/{id} {
       allow read: if adm() || ten(resource.data) || (emp('pay') && inP(resource.data.p));
-      allow create: if ten(N()) && doc('fin', N().c).t == U().ref && doc('fin', N().c).p == N().p;
+      allow create: if ten(N()) && doc('fin', N().c).t == U().ref && doc('fin', N().c).p == N().p
+        && N().k is int && id == N().c + '_' + string(N().k) && day(N().d) && pic(N().f);
       allow delete: if adm() || (emp('pay') && inP(resource.data.p));
     }
     match /exps/{id} {
@@ -69,10 +75,13 @@ service cloud.firestore {
       allow read: if adm() || own(resource.data) || ten(resource.data) || scope(resource.data);
       allow create: if adm() || ten(N()) && N().st == 'new' && doc('cons', N().c).t == U().ref
         && doc('cons', N().c).cur == true && doc('cons', N().c).p == N().p
-        && doc('cons', N().c).u == N().u && doc('cons', N().c).own == N().own;
+        && doc('cons', N().c).u == N().u && doc('cons', N().c).own == N().own
+        && id.matches('[0-9]{1,12}') && day(N().d) && N().text is string && N().text.size() <= 3000 && N().type is string && N().type.size() <= 40
+        && pics(N().photos) && N().after.size() == 0 && N().as == '';
       allow update: if adm()
         || (ten(resource.data) && keys(['st']) && ((resource.data.st == 'done' && N().st in ['closed', 'work'])
           || (resource.data.st in ['new', 'wait', 'rej', 'work', 'done'] && N().st == 'cancel')))
+        || (emp('con') && inP(resource.data.p) && keys(['un']))
         || (own(resource.data) && resource.data.own[0] == U().ref && keys(['st']) && resource.data.st == 'wait' && N().st in ['work', 'rej'])
         || (scope(resource.data) && resource.data.as == U().ref && keys(['st', 'after', 'doneAt']) && resource.data.st == 'work' && N().st in ['done', 'wait']);
       allow delete: if main();
@@ -80,7 +89,7 @@ service cloud.firestore {
     // محادثة الطلب مع المستأجر
     match /rmsgs/{id} {
       allow read: if adm() || ten(resource.data) || scope(resource.data);
-      allow create: if N().sy == false && N().x is string && N().x.size() <= 2000
+      allow create: if N().sy == false && N().x is string && N().x.size() <= 2000 && pics(N().ph) && N().at is number
         && ((adm() && N().by == 's')
           || (ten(N()) && N().by == 't' && N().k in ['text', 'solved', 'again', 'cancel'] && doc('reqs', N().r).t == U().ref && doc('reqs', N().r).p == N().p)
           || (r('emp') && N().by == 's' && scope(N()) && doc('reqs', N().r).as == U().ref && doc('reqs', N().r).p == N().p && doc('reqs', N().r).t == N().t));
