@@ -1,6 +1,6 @@
 const $=i=>document.getElementById(i),E=s=>String(s??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt()+';'),F=n=>(Math.round(n*100)/100||0).toLocaleString('en-US'),R=n=>F(n)+' ريال';
 const {DB}=await import(window.DBSRC||'./db.js?v=78c86f86');
-const SM=await import('./sms-core.js?v=460c7ffc');
+const SM=await import('./sms-core.js?v=0edc0b92');
 // رابط خدمة الرسائل. طول ما هو فاضي الرسائل مقفلة وما ينرسل شي
 const SMSU=window.SMSU??'https://script.google.com/macros/s/AKfycbxU7K--zsVeeEtGE3q6LH8wxyavFQNy5pMsbaByHjgThf-U2yOWMTqjmWlJSHzMpMfm/exec';
 // بحث يتجاهل الهمزة والتاء المربوطة والتشكيل، ويقرأ الأرقام العربية

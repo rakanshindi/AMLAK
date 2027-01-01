@@ -45,7 +45,7 @@ export const block = (D, id, cfg) => {
 export const one = (D, id, k, v, cfg, key) => { const c = D.cons[id], p = D.people[c.t] || {}; return { id: key, c: id, k, t: c.t, tn: c.tn || p.name || '', p: c.p, pn: c.pn || '', un: c.un || '', ph: p.phone || '', x: fill(textOf(cfg, k), v), no: block(D, id, cfg) || (KINDS[k].ea && !/^\d{5,20}$/.test(String(c.ea || '')) ? 'ea' : '') }; };
 export const due = (D, cfg, today) => {
   const out = [], was = {};
-  for (const i in D.msgs || {}) { const m = D.msgs[i]; if (m.k === 'late' && m.st !== 'err') { const w = was[m.c] ??= { n: 0, at: 0 }; w.n++; w.at = Math.max(w.at, m.at || 0); } }
+  for (const i in D.msgs || {}) { const m = D.msgs[i]; if (m.k === 'late' && m.st !== 'err') { const w = was[m.c] || (was[m.c] = { n: 0, at: 0 }); w.n++; w.at = Math.max(w.at, m.at || 0); } }
   for (const id in D.cons) {
     const c = D.cons[id], f = D.fin[id]; if (!f) continue;
     const add = (k, v, d) => { const m = one(D, id, k, v, cfg, `${id}_${d}_${k}`); if (!m.no && !c.cur) m.no = 'old'; if (!m.no && isD(c.e) && c.e < today) m.no = 'ended'; m.d = d; out.push(m); };
